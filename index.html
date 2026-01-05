@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>After the Last Pour — EchoStory</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+:root{
+  --bg0:#050707;
+  --bg1:#0f1f1c;
+  --txt:#cfd8d6;
+  --dim:#8fa6a1;
+  --acc:#58c7b2;
+  --glow:rgba(80,200,170,.25);
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  height:100vh;
+  overflow:hidden;
+  color:var(--txt);
+  font-family:Inter,system-ui,Segoe UI,Arial,sans-serif;
+  background:radial-gradient(circle at center, var(--bg1), var(--bg0));
+}
+#glow{
+  position:absolute;
+  width:340px;height:340px;border-radius:50%;
+  background:var(--glow);
+  filter:blur(95px);
+  animation:drift 22s ease-in-out infinite alternate;
+  opacity:.85;
+}
+@keyframes drift{
+  from{transform:translate(10vw,55vh)}
+  to{transform:translate(70vw,20vh)}
+}
+.fade-glow{animation:fadeOut 9s forwards}
+@keyframes fadeOut{to{opacity:.12}}
+
+#container{
+  position:relative;
+  height:100vh;
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  padding:22px;
+  gap:16px;
+}
+#top{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:12px;
+}
+#title{
+  font-size:.9rem;
+  letter-spacing:.12em;
+  text-transform:uppercase;
+  color:var(--dim);
+}
+#trackMeta{
+  text-align:right;
+  font-size:.85rem;
+  color:var(--dim);
+  line-height:1.35;
+}
+#trackName{
+  color:var(--txt);
+  letter-spacing:.04em;
+}
+
+#lyrics{
+  flex:1;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  padding:0 10px;
+}
+#line{
+  font-size:1.35rem;
+  line-height:1.65;
+  max-width:780px;
+  opacity:0;
+  transition:opacity 1.15s ease;
+}
+
+#player{
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+audio{width:100%; accent-color:var(--acc)}
+.controlsRow{
+  display:flex;
+  gap:10px;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+}
+select,button{
+  background:rgba(255,255,255,.06);
+  border:1px solid rgba(255,255,255,.10);
+  color:var(--txt);
+  border-radius:12px;
+  padding:10px 12px;
+  font-size:.9rem;
+}
+button{cursor:pointer}
+button:hover{border-color:rgba(255,255,255,.22)}
+.smallNote{
+  font-size:.8rem;
+  color:var(--dim);
+  text-align:center;
+}
+
+/* mobile */
+@media (max-width:640px){
+  #container{padding:16px}
+  #line{font-size:1.18rem}
+  #trackMeta{text-align:left}
+  #top{flex-direction:column; align-items:flex-start}
+}
+</style>
+</head>
+
+<body>
+<div id="glow"></div>
+
+<div id="container">
+  <div id="top">
+    <div id="title">EchoStory — After the Last Pour</div>
+    <div id="trackMeta">
+      <div id="trackName">Mix: pore1</div>
+      <div id="trackFile" style="opacity:.9;">after_the_last_pore1.mp3</div>
+    </div>
+  </div>
+
+  <div id="lyrics">
+    <div id="line"></div>
+  </div>
+
+  <div id="player">
+    <div class="controlsRow">
+      <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+        <label for="mix" style="color:var(--dim); font-size:.85rem;">Choose mix</label>
+        <select id="mix">
+          <option value="after_the_last_pore1.mp3">after_the_last_pore1.mp3</option>
+          <option value="after_the_last_pore2.mp3">after_the_last_pore2.mp3</option>
+        </select>
+      </div>
+
+      <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+        <button id="restart" type="button">Restart Story</button>
+        <button id="toggleAuto" type="button" aria-pressed="true">Auto-Advance: ON</button>
+      </div>
+    </div>
+
+    <audio id="audio" controls preload="metadata">
+      <source id="src" src="after_the_last_pore1.mp3" type="audio/mpeg">
+    </audio>
+
+    <div class="smallNote">quiet listens better with patience</div>
+  </div>
+</div>
+
+<script>
+/**
+ * Single-folder EchoStory player.
+ * Files expected in SAME directory as index.html:
+ *  - after_the_last_pore1.mp3
+ *  - after_the_last_pore2.mp3
+ */
+
+const mixes = [
+  { label: "Mix: pore1", file: "after_the_last_pore1.mp3" },
+  { label: "Mix: pore2", file: "after_the_last_pore2.mp3" }
+];
+
+const lyrics = [
+  "Last call already happened…",
+  "we just didn’t notice.",
+  "",
+  "Same glass sweating on the wood.",
+  "Something soft for a grown man’s soul.",
+  "",
+  "Just found a pacifier for my heart.",
+  "",
+  "After the last pour, the room talks back.",
+  "",
+  "Pacifier gone — nerves say hello.",
+  "",
+  "Turns out calm ain’t dead air.",
+  "It’s space learning how to care.",
+  "",
+  "Didn’t shame what got me through…",
+  "just outgrew what I used to chew.",
+  "",
+  "Some pacifiers are clever.",
+  "Some just buy time.",
+  "",
+  "The quiet wasn’t empty.",
+  "It was waiting."
+];
+
+let idx = 0;
+let timer = null;
+let started = false;
+let autoAdvance = true;
+
+const lineEl = document.getElementById("line");
+const audio = document.getElementById("audio");
+const srcEl = document.getElementById("src");
+const mixSelect = document.getElementById("mix");
+const restartBtn = document.getElementById("restart");
+const toggleAutoBtn = document.getElementById("toggleAuto");
+const glow = document.getElementById("glow");
+const trackName = document.getElementById("trackName");
+const trackFile = document.getElementById("trackFile");
+
+function clearTimer(){
+  if (timer) { clearTimeout(timer); timer = null; }
+}
+
+function setLine(text){
+  lineEl.style.opacity = 0;
+  clearTimer();
+  timer = setTimeout(() => {
+    lineEl.textContent = text;
+    lineEl.style.opacity = 1;
+  }, 550);
+}
+
+function advance(){
+  if (!autoAdvance) return;
+  if (idx >= lyrics.length) return;
+  setLine(lyrics[idx]);
+  idx++;
+  clearTimer();
+  timer = setTimeout(advance, 4200);
+}
+
+function startStory(){
+  started = true;
+  idx = 0;
+  glow.classList.remove("fade-glow");
+  setLine("");
+  clearTimer();
+  // fade glow after ~60s like the original
+  setTimeout(() => glow.classList.add("fade-glow"), 60000);
+  // begin line flow
+  setTimeout(() => { idx = 0; advance(); }, 650);
+}
+
+function setMix(file){
+  // update UI labels
+  const mix = mixes.find(m => m.file === file) || mixes[0];
+  trackName.textContent = mix.label;
+  trackFile.textContent = mix.file;
+
+  // swap source (same folder)
+  srcEl.src = file;
+  audio.load();
+
+  // If already playing, resume
+  if (!audio.paused) {
+    audio.play().catch(()=>{});
+  }
+
+  // restart story for new mix
+  startStory();
+}
+
+audio.addEventListener("play", () => {
+  if (!started) startStory();
+});
+
+restartBtn.addEventListener("click", () => {
+  startStory();
+});
+
+toggleAutoBtn.addEventListener("click", () => {
+  autoAdvance = !autoAdvance;
+  toggleAutoBtn.textContent = `Auto-Advance: ${autoAdvance ? "ON" : "OFF"}`;
+  toggleAutoBtn.setAttribute("aria-pressed", String(autoAdvance));
+  if (autoAdvance && started) advance();
+});
+
+mixSelect.addEventListener("change", (e) => {
+  setMix(e.target.value);
+});
+
+// initialize default
+setMix("after_the_last_pore1.mp3");
+</script>
+
+</body>
+</html>
